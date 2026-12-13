@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1f6f9a">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Scanner dispensa</title>
+<title>Lettore codici</title>
 <style>
 :root{--bg:#17120e;--ink:#f3e8da;--mute:#a8978a;--acc:#5ea9d8;--ok:#2fa84f;--card:#231c16;--line:#3a2f26}
 *{box-sizing:border-box;min-width:0}
@@ -37,7 +37,7 @@ footer button{min-height:54px;border:0;border-radius:14px;font:inherit;font-weig
 </style>
 </head>
 <body>
-<header><h1>Scanner dispensa</h1><span id="n">0 prodotti</span></header>
+<header><h1>Lettore codici</h1><span id="n">0 prodotti</span></header>
 <div class="cam"><video id="v" playsinline muted></video><div class="aim" id="aim"></div><div class="flash" id="fl"></div><div class="big" id="ok">✓</div><button id="start" type="button">📷 Tocca per iniziare</button></div>
 <div class="msg" id="msg">Inquadra il codice a barre nel riquadro: bip e ✓ a ogni prodotto.</div>
 <main id="list"></main>
@@ -48,8 +48,6 @@ footer button{min-height:54px;border:0;border-radius:14px;font:inherit;font-weig
 const $=s=>document.querySelector(s);
 let codes=[];try{codes=JSON.parse(localStorage.getItem("codici")||"[]")}catch(e){}
 const save=()=>{try{localStorage.setItem("codici",JSON.stringify(codes))}catch(e){}};
-let app="";try{app=localStorage.getItem("app")||""}catch(e){}
-{const m=(location.hash||"").match(/^#app-([A-Za-z0-9]{8,40})$/);if(m){app=m[1];try{localStorage.setItem("app",app)}catch(e){}history.replaceState(null,"",location.pathname)}}
 let last="",lastT=0,newest=-1,actx=null;
 function render(){const tot=codes.reduce((s,c)=>s+c.n,0);$("#n").textContent=tot+(tot==1?" prodotto":" prodotti");
   $("#list").innerHTML=codes.length?codes.map((c,i)=>`<div class="it${i===newest?" new":""}"><b>${c.code}</b><span class="q">×${c.n}</span><button type="button" data-i="${i}" aria-label="Togli uno">−</button></div>`).join(""):`<div class="empty">Nessun codice ancora.</div>`}
@@ -61,8 +59,8 @@ $("#list").onclick=e=>{const b=e.target.closest("[data-i]");if(!b)return;const i
 $("#clear").onclick=()=>{if(!codes.length)return;if(confirm("Svuotare la lista dei codici?")){codes=[];save();render()}};
 $("#copy").onclick=async()=>{if(!codes.length){$("#msg").textContent="Nessun codice da copiare.";return}
   const txt="CODICI "+codes.map(c=>c.n>1?c.code+"x"+c.n:c.code).join(" ");
-  try{await navigator.clipboard.writeText(txt);$("#msg").textContent="Copiati! Torna su Claude: Dispensa → 📋 Incolla codici. Poi qui tocca Svuota."}
-  catch(e){const t=document.createElement("textarea");t.value=txt;document.body.append(t);t.select();try{document.execCommand("copy");$("#msg").textContent="Copiati! Torna nell'app, Dispensa → 📋 Incolla codici."}catch(x){$("#msg").textContent="Copia non riuscita: "+txt}t.remove()}};
+  try{await navigator.clipboard.writeText(txt);$("#msg").textContent="Copiati! Su Claude: Dispensa → ⌨︎ Scrivi o incolla codici → Incolla. Poi qui tocca Svuota."}
+  catch(e){const t=document.createElement("textarea");t.value=txt;document.body.append(t);t.select();try{document.execCommand("copy");$("#msg").textContent="Copiati! Su Claude: Dispensa → ⌨︎ Scrivi o incolla codici → Incolla."}catch(x){$("#msg").textContent="Copia non riuscita: "+txt}t.remove()}};
 $("#start").onclick=async()=>{beep();$("#start").textContent="Avvio fotocamera…";
   try{const Z=window.ZXing,h=new Map(),F=Z.BarcodeFormat;h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E]);
     const r=new Z.BrowserMultiFormatReader(h,150);
