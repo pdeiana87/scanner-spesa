@@ -32,6 +32,8 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 14px 1
 footer{position:fixed;left:0;right:0;bottom:0;background:var(--bg);display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--line)}
 footer button{min-height:54px;border:0;border-radius:14px;font:inherit;font-weight:800;font-size:17px}
 #copy{background:var(--ok);color:#fff}#clear{background:var(--line);color:var(--ink)}
+.plc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 14px 0}.plc button{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--mute);font:inherit;font-weight:800;font-size:15px}.plc button.on{background:var(--acc);border-color:var(--acc);color:#0d1d28}
+.w{font-size:12px;font-weight:800;color:var(--mute);margin-left:6px}
 .msg{color:var(--mute);font-size:14px;text-align:center;padding:6px 14px 0;min-height:1.4em}
 @media(prefers-reduced-motion:reduce){.flash.on,.big.on,.it.new{animation:none}}
 </style>
@@ -39,6 +41,7 @@ footer button{min-height:54px;border:0;border-radius:14px;font:inherit;font-weig
 <body>
 <header><h1>Lettore codici</h1><span id="n">0 prodotti</span></header>
 <div class="cam"><video id="v" playsinline muted></video><div class="aim" id="aim"></div><div class="flash" id="fl"></div><div class="big" id="ok">✓</div><button id="start" type="button">📷 Tocca per iniziare</button></div>
+<div class="plc" id="plc"></div>
 <div class="msg" id="msg">Inquadra il codice a barre nel riquadro: bip e ✓ a ogni prodotto.</div>
 <main id="list"></main>
 <footer><button id="clear" type="button">Svuota</button><button id="copy" type="button">✅ Fine: copia i codici</button></footer>
@@ -49,16 +52,21 @@ const $=s=>document.querySelector(s);
 let codes=[];try{codes=JSON.parse(localStorage.getItem("codici")||"[]")}catch(e){}
 const save=()=>{try{localStorage.setItem("codici",JSON.stringify(codes))}catch(e){}};
 let last="",lastT=0,newest=-1,actx=null;
+let place="";try{place=localStorage.getItem("posto")||""}catch(e){}
+const PL=[["","Auto"],["Frigo","Frigo"],["Freezer","Freezer"],["Dispensa","Dispensa"]];
+function renderPl(){$("#plc").innerHTML=PL.map(([v,l])=>`<button type="button" data-p="${v}" class="${place==v?"on":""}">${l}</button>`).join("")}
+$("#plc").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;place=b.dataset.p;try{localStorage.setItem("posto",place)}catch(x){}renderPl();$("#msg").textContent=place?"I prossimi codici vanno in "+place+".":"Posto automatico: lo sceglie l'app in base al prodotto."};renderPl();
 function render(){const tot=codes.reduce((s,c)=>s+c.n,0);$("#n").textContent=tot+(tot==1?" prodotto":" prodotti");
-  $("#list").innerHTML=codes.length?codes.map((c,i)=>`<div class="it${i===newest?" new":""}"><b>${c.code}</b><span class="q">×${c.n}</span><button type="button" data-i="${i}" aria-label="Togli uno">−</button></div>`).join(""):`<div class="empty">Nessun codice ancora.</div>`}
+  $("#list").innerHTML=codes.length?codes.map((c,i)=>`<div class="it${i===newest?" new":""}"><b>${c.code}<span class="w">${c.w||"auto"}</span></b><span class="q">×${c.n}</span><button type="button" data-i="${i}" aria-label="Togli uno">−</button></div>`).join(""):`<div class="empty">Nessun codice ancora.</div>`}
 function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state=="suspended")actx.resume();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.frequency.value=2300;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.005);g.gain.setValueAtTime(.35,t+.11);g.gain.linearRampToValueAtTime(0,t+.13);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.2)}catch(e){}}
 function fx(){for(const id of ["#fl","#ok"]){const e=$(id);e.classList.remove("on");void e.offsetWidth;e.classList.add("on")}$("#aim").classList.add("hit");setTimeout(()=>$("#aim").classList.remove("hit"),400);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
 function hit(code){const now=Date.now();if(code===last&&now-lastT<2500){lastT=now;return}last=code;lastT=now;
-  let i=codes.findIndex(c=>c.code===code);if(i<0){codes.unshift({code,n:1});i=0}else codes[i].n++;newest=i;save();render();beep();fx();$("#msg").textContent="Letto "+code+". Per lo stesso prodotto due volte, aspetta 3 secondi."}
+  let i=codes.findIndex(c=>c.code===code&&(c.w||"")===place);if(i<0){codes.unshift({code,n:1,w:place});i=0}else codes[i].n++;newest=i;save();render();beep();fx();$("#msg").textContent="Letto "+code+". Per lo stesso prodotto due volte, aspetta 3 secondi."}
 $("#list").onclick=e=>{const b=e.target.closest("[data-i]");if(!b)return;const i=+b.dataset.i;codes[i].n--;if(codes[i].n<=0)codes.splice(i,1);newest=-1;save();render()};
 $("#clear").onclick=()=>{if(!codes.length)return;if(confirm("Svuotare la lista dei codici?")){codes=[];save();render()}};
 $("#copy").onclick=async()=>{if(!codes.length){$("#msg").textContent="Nessun codice da copiare.";return}
-  const txt="CODICI "+codes.map(c=>c.n>1?c.code+"x"+c.n:c.code).join(" ");
+  const one=c=>c.n>1?c.code+"x"+c.n:c.code,grp=w=>codes.filter(c=>(c.w||"")===w).map(one).join(" ");
+  const txt="CODICI "+PL.map(([w])=>{const g=grp(w);return g?(w?w.toUpperCase()+" ":"")+g:""}).filter(Boolean).join(" ");
   try{await navigator.clipboard.writeText(txt);$("#msg").textContent="Copiati! Su Claude: Dispensa → ⌨︎ Scrivi o incolla codici → Incolla. Poi qui tocca Svuota."}
   catch(e){const t=document.createElement("textarea");t.value=txt;document.body.append(t);t.select();try{document.execCommand("copy");$("#msg").textContent="Copiati! Su Claude: Dispensa → ⌨︎ Scrivi o incolla codici → Incolla."}catch(x){$("#msg").textContent="Copia non riuscita: "+txt}t.remove()}};
 $("#start").onclick=async()=>{beep();$("#start").textContent="Avvio fotocamera…";
