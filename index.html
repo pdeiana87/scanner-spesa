@@ -24,7 +24,7 @@ video{width:100%;height:100%;object-fit:cover;display:block}
 .big.on{animation:pp .8s cubic-bezier(.2,1.6,.4,1) forwards}@keyframes pp{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}35%{transform:translate(-50%,-50%) scale(1.08)}70%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 #start{position:absolute;inset:0;display:grid;place-items:center;background:#000;color:#fff;border:0;font:inherit;font-size:20px;font-weight:800;width:100%}
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 14px 160px}
-.it{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.pm{display:flex;gap:6px}.it{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;margin-bottom:6px;font-variant-numeric:tabular-nums}
 .it.new{animation:nw 1.2s ease-out}@keyframes nw{0%{background:#1f5a2e}100%{background:var(--card)}}
 .it b{font-size:15px}.q{color:var(--acc);font-weight:800}
 .it button{width:44px;height:40px;border-radius:10px;border:0;background:var(--line);color:var(--ink);font-size:18px}
@@ -57,12 +57,12 @@ const PL=[["","Auto"],["Frigo","Frigo"],["Freezer","Freezer"],["Dispensa","Dispe
 function renderPl(){$("#plc").innerHTML=PL.map(([v,l])=>`<button type="button" data-p="${v}" class="${place==v?"on":""}">${l}</button>`).join("")}
 $("#plc").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;place=b.dataset.p;try{localStorage.setItem("posto",place)}catch(x){}renderPl();$("#msg").textContent=place?"I prossimi codici vanno in "+place+".":"Posto automatico: lo sceglie l'app in base al prodotto."};renderPl();
 function render(){const tot=codes.reduce((s,c)=>s+c.n,0);$("#n").textContent=tot+(tot==1?" prodotto":" prodotti");
-  $("#list").innerHTML=codes.length?codes.map((c,i)=>`<div class="it${i===newest?" new":""}"><b>${c.code}<span class="w">${c.w||"auto"}</span></b><span class="q">×${c.n}</span><button type="button" data-i="${i}" aria-label="Togli uno">−</button></div>`).join(""):`<div class="empty">Nessun codice ancora.</div>`}
+  $("#list").innerHTML=codes.length?codes.map((c,i)=>`<div class="it${i===newest?" new":""}"><b>${c.code}<span class="w">${c.w||"auto"}</span></b><span class="q">×${c.n}</span><span class="pm"><button type="button" data-i="${i}" aria-label="Togli uno">−</button><button type="button" data-a="${i}" aria-label="Aggiungi uno">+</button></span></div>`).join(""):`<div class="empty">Nessun codice ancora.</div>`}
 function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state=="suspended")actx.resume();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.frequency.value=2300;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.005);g.gain.setValueAtTime(.35,t+.11);g.gain.linearRampToValueAtTime(0,t+.13);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.2)}catch(e){}}
 function fx(){for(const id of ["#fl","#ok"]){const e=$(id);e.classList.remove("on");void e.offsetWidth;e.classList.add("on")}$("#aim").classList.add("hit");setTimeout(()=>$("#aim").classList.remove("hit"),400);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
-function hit(code){const now=Date.now();if(code===last&&now-lastT<2500){lastT=now;return}last=code;lastT=now;
-  let i=codes.findIndex(c=>c.code===code&&(c.w||"")===place);if(i<0){codes.unshift({code,n:1,w:place});i=0}else codes[i].n++;newest=i;save();render();beep();fx();$("#msg").textContent="Letto "+code+". Per lo stesso prodotto due volte, aspetta 3 secondi."}
-$("#list").onclick=e=>{const b=e.target.closest("[data-i]");if(!b)return;const i=+b.dataset.i;codes[i].n--;if(codes[i].n<=0)codes.splice(i,1);newest=-1;save();render()};
+function hit(code){const now=Date.now();if(code===last&&now-lastT<1500){lastT=now;return}last=code;lastT=now;
+  let i=codes.findIndex(c=>c.code===code&&(c.w||"")===place);if(i<0){codes.unshift({code,n:1,w:place});i=0}else codes[i].n++;newest=i;save();render();beep();fx();$("#msg").textContent="Letto "+code+". Stesso prodotto di nuovo: allontana e riavvicina, oppure tocca +."}
+$("#list").onclick=e=>{const a=e.target.closest("[data-a]");if(a){codes[+a.dataset.a].n++;newest=-1;save();render();beep();return}const b=e.target.closest("[data-i]");if(!b)return;const i=+b.dataset.i;codes[i].n--;if(codes[i].n<=0)codes.splice(i,1);newest=-1;save();render()};
 $("#clear").onclick=()=>{if(!codes.length)return;if(confirm("Svuotare la lista dei codici?")){codes=[];save();render()}};
 $("#copy").onclick=async()=>{if(!codes.length){$("#msg").textContent="Nessun codice da copiare.";return}
   const one=c=>c.n>1?c.code+"x"+c.n:c.code,grp=w=>codes.filter(c=>(c.w||"")===w).map(one).join(" ");
